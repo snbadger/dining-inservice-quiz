@@ -11,6 +11,10 @@ const MONTH_NAMES = ["January","February","March","April","May","June","July","A
 // building) also get the dietary monthly modules. ?p= links from old emails/QRs still
 // land here and simply show the same merged list.
 const DSD_FACILITY = "Morning Star Post Acute";
+// Catch-up links (12/3/26): ?m=8,9 also lists those dietary modules even when they are
+// older than the two-month window, so staff who missed a month can still finish it.
+const CATCHUP = new Set(String(new URLSearchParams(location.search).get("m") || "")
+  .split(",").map(Number).filter(n => n >= 1 && n <= 12));
 const passFor = (prog) => prog === "dsd" ? 80 : 100;
 const modulesFor = (prog) => prog === "dsd" ? DSD_MODULES : MODULES;
 const MANUAL_ROLES = ["CNA", "Licensed Nurse", "Dietary Aide", "All Staff"];
@@ -224,7 +228,7 @@ function renderList() {
     for (const m of modulesFor(prog)) {
       if (prog === "dietary" && refresherMap.has(m.n)) {
         entries.push({ prog, m, d: String(refresherMap.get(m.n)), refresher: true });
-      } else if (inWindow(prog, m)) entries.push({ prog, m, d: sortDateFor(prog, m) });
+      } else if (inWindow(prog, m) || (prog === "dietary" && CATCHUP.has(m.n))) entries.push({ prog, m, d: sortDateFor(prog, m) });
     }
   }
   entries.sort((a, b) => (b.refresher ? 1 : 0) - (a.refresher ? 1 : 0) || b.d.localeCompare(a.d));
