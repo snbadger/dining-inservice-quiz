@@ -68,8 +68,9 @@ function windowMonths() {
   return [cur, prev];
 }
 // assignedMap: dsd only — module id -> send_date (topics whose scheduled email went out).
-// A dsd topic is in the list if it was SENT, the send date falls in the window, and the
-// person's role is in the topic's audience (audienceMap; no entry = everyone).
+// A dsd topic is in the list if it was SENT and the person's role is in the topic's audience
+// (audienceMap; no entry = everyone). Unpassed topics stay until passed; passed ones show
+// only while the send date is in the two-month window.
 // Dietary: module month must be in the window.
 // Site topics (m.facilities): only that building's staff in a role the topic has, shown
 // in the module's month window without a scheduled send (e.g. Majestic Mountain dietary).
@@ -84,11 +85,21 @@ function inWindow(prog, m) {
     if (!d) return false;
     const aud = audienceMap.get(m.id);
     if (aud && !aud.includes(user.role)) return false;
+    // Stays open until passed (12/3/26, Stephen): an unpassed topic shows no matter how
+    // long ago it was sent; passed topics drop off after the two-month window.
+    if (!passedByProg.dsd.has(moduleId("dsd", m))) return true;
     const mo = Number(String(d).slice(5, 7));
     return mo === cur || mo === prev;
   }
   const mo = MONTH_NAMES.indexOf(m.month) + 1;
   return mo === cur || mo === prev;
+}
+// An unpassed scheduled dsd topic sent before the two-month window.
+function pastDue(e) {
+  if (e.prog !== "dsd" || e.m.facilities || e.refresher) return false;
+  const mo = Number(String(e.d).slice(5, 7));
+  const [cur, prev] = windowMonths();
+  return !!e.d && mo !== cur && mo !== prev;
 }
 // sortable recency: dsd = actual send date; dietary = first of the module's month
 function sortDateFor(prog, m) {
@@ -246,6 +257,7 @@ function renderList() {
       `<span class="mod-ic">${isDone ? "✅" : "▶"}</span>` +
       `<span class="mod-t"><span class="mod-m">${e.refresher ? "Kitchen audit refresher · Dining" : escapeHtml(moduleMonthName(e.prog, e.m)) + (e.prog === "dietary" ? " · Dining" : "")}</span>${escapeHtml(e.m.title)}</span>` +
       (cur ? '<span class="chip">Latest</span>' : "") +
+      (!isDone && pastDue(e) ? '<span class="chip" style="background:#c0392b">Past due</span>' : "") +
       (e.refresher && !isDone ? '<span class="chip" style="background:#c0392b">Refresher</span>' : "") +
       `</button>`;
   };
